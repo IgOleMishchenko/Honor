@@ -1,0 +1,232 @@
+# Accreditation Area Comparator (AccredCompare)
+
+## Overview
+
+**AccredCompare** is a Python-based web application designed to compare two versions of accreditation area documents and generate a detailed color-coded difference report. The tool supports various document formats, including scanned PDFs through OCR integration, and provides an intuitive web interface for easy use.
+
+## Key Features
+
+- **Multi-format Support**: Process DOC, DOCX, and PDF files (including scanned PDFs)
+- **Advanced OCR**: Integration with Qwen2.5-VL model for text extraction from scanned documents
+- **Smart Change Detection**: Identifies additions, deletions, and modifications in tabular data
+- **Color-coded Reports**: Generates professional DOCX reports with visual indicators
+- **Web Interface**: User-friendly Gradio-based web UI
+- **Robust Logging**: Comprehensive logging system with file rotation
+
+## Installation
+
+### Prerequisites
+
+- Python 3.8+
+- Ollama with Qwen2.5-VL model installed locally
+- Poppler utilities (for PDF processing on Windows)
+
+### 1. Clone/Download the Project
+
+### 2. Install Required Dependencies
+
+```bash
+pip install -r requirements.txt
+```
+
+**Required packages:**
+- gradio
+- python-docx
+- PyPDF2
+- pdf2image
+- docx2txt
+- requests
+- pillow
+
+### 3. Install Additional Dependencies
+
+**For Windows users:**
+- Download and install Poppler from [poppler-windows](https://github.com/oschwartz10612/poppler-windows/releases)
+- Update the `POPPLER_PATH` variable in the script to match your installation path
+
+**For Linux/macOS:**
+- Install poppler via package manager:
+  ```bash
+  # Ubuntu/Debian
+  sudo apt-get install poppler-utils
+  
+  # macOS
+  brew install poppler
+  ```
+- Remove or modify the `POPPLER_PATH` variable
+
+### 4. Set Up Ollama
+
+```bash
+# Install Ollama from https://ollama.ai/
+# Pull the required model
+ollama pull qwen2.5vl:7b
+# Start Ollama service
+ollama serve
+```
+
+## Usage
+
+### Starting the Application
+
+```bash
+python accredit_compare.py
+```
+
+The application will start a web server accessible at `http://localhost:7860`
+
+### Using the Web Interface
+
+1. **Upload Documents**:
+   - "Действующая ОА" (Current Accreditation Area): Upload the existing version
+   - "Новая ОА" (New Accreditation Area): Upload the revised version
+
+2. **Click "Сравнить"** (Compare) to initiate the analysis
+
+3. **Download Results**:
+   - The generated color-coded DOCX report will be available for download
+   - Status messages will display the process progress
+
+### Supported Document Types
+
+- **DOC/DOCX**: Microsoft Word documents
+- **PDF**:
+  - Text-based PDFs (direct text extraction)
+  - Scanned PDFs (processed through OCR with Qwen2.5-VL)
+
+## Output Format
+
+The generated report includes:
+
+1. **Color Legend**:
+   - Green: Added content
+   - Red: Removed content
+   - Blue: Modified content
+
+2. **Change Table**:
+   - Status (Добавлено/Удалено/Изменено)
+   - Item number (if applicable)
+   - Description of changes
+   - Comments on modifications
+
+## Technical Details
+
+### Architecture
+
+```
+File Input → Text Extraction → Text Processing → Change Detection → Report Generation
+    │              │                 │                 │                  │
+    │           (OCR for     (Table line parsing,  (Sequence       (Color-coded
+    │           scanned PDFs)   filtering headers)   Matcher)         DOCX)
+    │
+Supported:
+- DOC/DOCX
+- PDF (text)
+- PDF (scanned)
+```
+
+### Core Functions
+
+- `extract_text_from_file()`: Main text extraction router
+- `ocr_with_qwen2vl()`: OCR processing for scanned documents
+- `parse_table_lines()`: Cleans and filters tabular data
+- `detect_changes()`: Identifies differences using SequenceMatcher
+- `generate_concise_colored_report()`: Creates the final DOCX report
+
+### Logging
+
+- Log file: `app.log` (rotating, max 10MB per file, 5 backups)
+- Console output for real-time monitoring
+- Log levels: INFO, WARNING, ERROR, CRITICAL
+
+## Configuration
+
+Key configuration variables in the script:
+
+```python
+ALLOWED_EXTENSIONS = [".doc", ".docx", ".pdf"]  # Supported file types
+POPPLER_PATH = r"C:\popler\poppler-25.07.0\Library\bin"  # Windows Poppler path
+SERVER_PORT = 7860  # Gradio server port
+LOG_FILE = "app.log"  # Log file location
+```
+
+## Troubleshooting
+
+### Common Issues
+
+1. **OCR Not Working**:
+   - Ensure Ollama is running: `ollama serve`
+   - Verify model is installed: `ollama list`
+   - Check if port 11434 is accessible
+
+2. **PDF Processing Errors**:
+   - Verify Poppler installation
+   - Update the POPPLER_PATH variable for Windows
+   - For Linux/macOS, ensure poppler-utils is installed
+
+3. **Memory Issues**:
+   - Large PDFs may require increased memory
+   - Consider splitting very large documents
+
+4. **Encoding Problems**:
+   - Ensure documents use UTF-8 encoding
+   - Some scanned PDFs may have character recognition errors
+
+### Log Analysis
+
+Check `app.log` for detailed error information:
+- File processing errors
+- OCR failures
+- Memory issues
+- Network problems with Ollama
+
+## Performance Notes
+
+- **Text-based PDFs**: Fast processing (seconds)
+- **Scanned PDFs**: Slower due to OCR (30-60 seconds per page)
+- **Large documents**: May require significant memory
+- **Network dependency**: OCR requires local Ollama instance
+
+## Security Considerations
+
+- **Local Processing**: All processing occurs locally; no data is sent to external servers
+- **Temporary Files**: Files are cleaned up after processing
+- **Input Validation**: Basic file type checking is implemented
+
+## Limitations
+
+- Primarily designed for tabular accreditation area documents
+- OCR accuracy depends on scan quality and Qwen2.5-VL performance
+- Complex document layouts may not parse correctly
+- Limited to Russian language text extraction (can be extended)
+
+## Future Enhancements
+
+Potential improvements:
+- Support for additional document formats
+- Batch processing capabilities
+- Enhanced OCR with multiple model options
+- Export to different formats (PDF, Excel)
+- More sophisticated change detection algorithms
+- User authentication and session management
+
+## License
+
+[Specify your license here]
+
+## Acknowledgments
+
+- Uses Gradio for the web interface
+- OCR powered by Qwen2.5-VL via Ollama
+- Document processing with python-docx, PyPDF2, and pdf2image
+
+## Support
+
+For issues and questions:
+1. Check the troubleshooting section
+2. Review the application logs
+3. [Add your support contact information]
+
+---
+
+*Note: This application is specifically designed for comparing accreditation area documents in Russian educational or certification contexts. The interface and processing are optimized for this use case.*
