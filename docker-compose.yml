@@ -1,0 +1,117 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15
+    container_name: aama_postgres
+    environment:
+      POSTGRES_DB: aama
+      POSTGRES_USER: aama_user
+      POSTGRES_PASSWORD: aama_password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - aama_network
+
+  # ChromaDB Vector Database
+  chromadb:
+    image: ghcr.io/chroma-core/chroma:latest
+    container_name: aama_chromadb
+    environment:
+      - CHROMA_DB_IMPL=chromadb.db.duckdb.DuckDB
+      - CHROMA_SERVER_HTTP_PORT=8000
+    volumes:
+      - chroma_data:/chroma/chroma
+    ports:
+      - "8001:8000"
+    networks:
+      - aama_network
+
+  # Redis for Celery
+  redis:
+    image: redis:7-alpine
+    container_name: aama_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - aama_network
+
+  # MinIO for document storage
+  minio:
+    image: minio/minio:latest
+    container_name: aama_minio
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    volumes:
+      - minio_data:/data
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    command: server /data --console-address ":9001"
+    networks:
+      - aama_network
+
+  # AAMA Backend
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: aama_backend
+    depends_on:
+      - postgres
+      - chromadb
+      - redis
+    environment:
+      - DATABASE_URL=postgresql://aama_user:aama_password@postgres:5432/aama
+      - VECTOR_DB_PATH=/app/vector_db
+      - OLLAMA_BASE_URL=http://host.docker.internal:11434
+      - REDIS_URL=redis://redis:6379/0
+      - MINIO_ENDPOINT=minio:9000
+      - MINIO_ACCESS_KEY=minioadmin
+      - MINIO_SECRET_KEY=minioadmin
+      - SECRET_KEY=your-super-secret-key-change-in-production
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./vector_db:/app/vector_db
+      - ./uploads:/app/uploads
+    networks:
+      - aama_network
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  # AAMA Frontend
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    container_name: aama_frontend
+    depends_on:
+      - backend
+    environment:
+      - BACKEND_URL=http://backend:8000
+    ports:
+      - "7860:7860"
+    networks:
+      - aama_network
+
+volumes:
+  postgres_data:
+  chroma_data:
+  redis_data:
+  minio_data:
+
+networks:
+  aama_network:
+    driver: bridge
